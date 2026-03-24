@@ -159,6 +159,33 @@ Ref: chat_sessions.user_id > users.id [delete: cascade]
 
 
 
-제3정규화 진행한 코드임. 
+1. 주소 데이터 계층화 (Address Normalization)
+기존 locations에 텍스트로 저장되던 주소를 address_regions, address_details로 분리하여 3단계 정규화를 적용했습니다.
+
+지역별 쿼리 최적화: 시/도, 시/군/구 단위의 행정 구역 필터링 및 통계 추출 시 문자열 파싱 없이 고속 조회가 가능합니다.
+
+데이터 일관성: 동일 지번/도로명 내 다수 장소(장소 A, B)가 존재하더라도 마스터 주소 정보를 공유하여 데이터 중복을 방지합니다.
+
+2. 메모리 테이블 수직 분할 (Vertical Partitioning)
+memories와 memory_details를 1:1 관계로 분리하여 데이터 조회 효율을 높였습니다.
+
+I/O 비용 절감: 지도 마커나 목록 렌더링 시에는 가벼운 메타데이터(memories)만 조회하고, 상세 내용 및 임베딩 값(memory_details)은 필요 시에만 로드합니다.
+
+검색 최적화: 고중량 데이터(Vector, Text)를 분리 관리하여 인덱스 크기를 줄이고 전체적인 스캔 성능을 개선했습니다.
+
+3. 타입 안정성 강화 (Enum Types)
+mood, weather 필드에 문자열 대신 PostgreSQL Enum 타입을 도입했습니다.
+
+데이터 무결성: DB 레벨에서 사전에 정의된 값만 허용하여 잘못된 데이터(오타 등) 유입을 원천 차단합니다.
+
+비즈니스 로직 동기화: 프론트엔드 UI 선택지와 백엔드 상태값을 1:1로 일치시켜 데이터 규격을 정형화했습니다.
+
+4. 확장성 및 운영 안정성 (Scalability)
+Vector 관리 유연성: AI 모델 변경으로 임베딩 차원이 변하더라도 메인 테이블(memories) 구조 변경 없이 대응 가능합니다.
+
+참조 무결성 정책: 삭제 시 cascade(연쇄 삭제)와 restrict(삭제 제한) 정책을 명확히 구분하여 데이터 유실 및 고립 데이터 발생을 방지합니다.
 
 <img width="1119" height="692" alt="image" src="https://github.com/user-attachments/assets/ba79d67d-23aa-49c2-b5af-994091eb611d" />
+
+
+
